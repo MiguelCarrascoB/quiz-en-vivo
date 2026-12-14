@@ -153,6 +153,7 @@ export async function createServer(opts: {
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(heartbeat);
+        rooms.dispose();
         for (const c of wss.clients) c.terminate();
         wss.close();
         server.closeAllConnections();

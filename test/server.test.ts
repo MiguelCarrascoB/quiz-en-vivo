@@ -165,14 +165,88 @@ describe('server', () => {
     host.send({ t: 'next' });
     const rev = await p.expect('reveal');
     expect(rev.correct).toBe(1);
-    expect(rev.leaderboard).toEqual([{ nickname: 'Ana', score: 100 }]);
-    await host.expect('reveal');
+    const won = rev.you!.points;
+    expect(won).toBeGreaterThan(190);
+    expect(rev.you).toEqual({ answered: true, correct: true, points: won });
+    expect(rev.leaderboard).toEqual([{ nickname: 'Ana', score: won }]);
+    expect(await host.expect('reveal')).not.toHaveProperty('you');
     host.send({ t: 'next' });
     expect((await p.expect('question')).index).toBe(1);
     host.send({ t: 'next' });
     await p.expect('reveal');
     host.send({ t: 'next' });
-    expect((await p.expect('end')).leaderboard).toEqual([{ nickname: 'Ana', score: 100 }]);
+    expect((await p.expect('end')).leaderboard).toEqual([{ nickname: 'Ana', score: won }]);
+  });
+
+  it('question carries endsAt and a resend keeps the same endsAt', async () => {
+    const { connect } = await setup();
+    const { host, room } = await hostRoom(connect);
+    const p = await joinAs(connect, room.roomCode, 'Ana');
+    await p.expect('joined');
+    const before = Date.now();
+    host.send({ t: 'start' });
+    const q = await p.expect('question');
+    expect(q.endsAt).toBeGreaterThanOrEqual(before + 10_000);
+    expect(q.endsAt).toBeLessThanOrEqual(Date.now() + 10_000);
+    await new Promise((r) => setTimeout(r, 30));
+    const late = await joinAs(connect, room.roomCode, 'Bob');
+    await late.expect('joined');
+    expect((await late.expect('question')).endsAt).toBe(q.endsAt);
+    const host2 = await connect();
+    host2.send({ t: 'host', roomCode: room.roomCode, hostToken: room.hostToken });
+    expect((await host2.expect('question')).endsAt).toBe(q.endsAt);
+  });
+
+  it('closes the question by itself at endsAt and sends each player its result', async () => {
+    const quick: Question[] = [{ id: 'q1', text: 'A?', options: ['a', 'b'], correct: 1, seconds: 0.2 }];
+    const { connect } = await setup(quick);
+    const { host, room } = await hostRoom(connect);
+    const ana = await joinAs(connect, room.roomCode, 'Ana');
+    await ana.expect('joined');
+    const bob = await joinAs(connect, room.roomCode, 'Bob');
+    await bob.expect('joined');
+    const eva = await joinAs(connect, room.roomCode, 'Eva');
+    await eva.expect('joined');
+    host.send({ t: 'start' });
+    await Promise.all([ana, bob, eva].map((p) => p.expect('question')));
+    ana.send({ t: 'answer', questionId: 'q1', option: 1 });
+    bob.send({ t: 'answer', questionId: 'q1', option: 0 });
+    const hostReveal = await host.expect('reveal');
+    expect(hostReveal).not.toHaveProperty('you');
+    expect((await ana.expect('reveal')).you).toMatchObject({ answered: true, correct: true });
+    expect((await bob.expect('reveal')).you).toEqual({ answered: true, correct: false, points: 0 });
+    expect((await eva.expect('reveal')).you).toEqual({ answered: false, correct: false, points: 0 });
+  });
+
+  it('an answer after endsAt does not count', async () => {
+    const quick: Question[] = [{ id: 'q1', text: 'A?', options: ['a', 'b'], correct: 1, seconds: 0.1 }];
+    const { connect } = await setup(quick);
+    const { host, room } = await hostRoom(connect);
+    const p = await joinAs(connect, room.roomCode, 'Ana');
+    await p.expect('joined');
+    host.send({ t: 'start' });
+    await p.expect('question');
+    await p.expect('reveal');
+    p.send({ t: 'answer', questionId: 'q1', option: 1 });
+    expect(await host.silence('answers')).toBe(true);
+  });
+
+  it('a manual reveal cancels the automatic one', async () => {
+    const quick: Question[] = [
+      { id: 'q1', text: 'A?', options: ['a', 'b'], correct: 1, seconds: 0.3 },
+      { id: 'q2', text: 'B?', options: ['a', 'b'], correct: 0, seconds: 10 },
+    ];
+    const { connect } = await setup(quick);
+    const { host, room } = await hostRoom(connect);
+    const p = await joinAs(connect, room.roomCode, 'Ana');
+    await p.expect('joined');
+    host.send({ t: 'start' });
+    await p.expect('question');
+    host.send({ t: 'next' });
+    await p.expect('reveal');
+    host.send({ t: 'next' });
+    expect((await p.expect('question')).index).toBe(1);
+    expect(await p.silence('reveal', 450)).toBe(true);
   });
 
   it('ignores out-of-range or non-integer answer options', async () => {
@@ -231,11 +305,11 @@ describe('server', () => {
     p1.send({ t: 'answer', questionId: 'q1', option: 1 });
     await host.expect('answers');
     host.send({ t: 'next' });
-    await p1.expect('reveal');
+    const { you } = await p1.expect('reveal');
     const wasClosed = closed(p1);
     const p2 = await joinAs(connect, room.roomCode, 'Ana', first.playerToken);
     const second = await p2.expect('joined');
-    expect(second).toEqual({ t: 'joined', nickname: 'Ana', score: 100, playerToken: first.playerToken });
+    expect(second).toEqual({ t: 'joined', nickname: 'Ana', score: you!.points, playerToken: first.playerToken });
     expect(await wasClosed).toBe(4001);
     host.send({ t: 'next' });
     await p2.expect('question');

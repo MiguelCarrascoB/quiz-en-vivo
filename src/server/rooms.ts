@@ -22,6 +22,8 @@ export class Room {
   private tokens = new Map<string, string>();
   /** Lowercased nicknames expelled by the host. */
   private banned = new Set<string>();
+  /** Reveals the current question at its deadline unless the host reveals it first. */
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     readonly code: string,
@@ -125,21 +127,32 @@ export class Room {
     return undefined;
   }
 
+  /** Stops the pending deadline timer (server shutdown). */
+  dispose(): void {
+    clearTimeout(this.timer);
+  }
+
   private present(q: Question): void {
     this.current = q;
     this.index += 1;
     this.revealed = false;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.reveal(), Math.max(0, this.game.deadline() - Date.now()));
     this.broadcast(this.questionMsg(q));
   }
 
   private reveal(): void {
+    if (this.revealed) return;
+    clearTimeout(this.timer);
     this.revealed = true;
-    this.broadcast({ t: 'reveal', ...this.game.reveal() });
+    const msg = { t: 'reveal' as const, ...this.game.reveal() };
+    this.toHost(msg);
+    for (const [ws, name] of this.players) send(ws, { ...msg, you: this.game.resultOf(name) });
   }
 
   private questionMsg(q: Question): ServerMsg {
     const { correct: _correct, ...question } = q;
-    return { t: 'question', question, index: this.index, total: this.questions.length };
+    return { t: 'question', question, index: this.index, total: this.questions.length, endsAt: this.game.deadline() };
   }
 
   private sendPlayersToHost(): void {
@@ -176,6 +189,10 @@ export class Rooms {
 
   get(code: string): Room | undefined {
     return this.rooms.get(code);
+  }
+
+  dispose(): void {
+    for (const room of this.rooms.values()) room.dispose();
   }
 }
 
