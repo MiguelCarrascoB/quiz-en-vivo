@@ -6,6 +6,7 @@ App de preguntas en directo (nombre provisional, se puede renombrar). El profeso
 - `npm start`: servidor en el puerto 3000 (`PORT`). `PUBLIC_URL` fija la URL que codifica el QR.
 - `npm test`: vitest. Ejecútalo SIEMPRE antes de dar una tarea por terminada.
 - `scripts/demo.sh`: túnel cloudflared + servidor; `--lan` sin túnel.
+- `scripts/orquestar.sh` (dentro de herdr): worktrees `../quiz-server` y `../quiz-ui`, un agente por lado y un revisor. `scripts/fusionar.sh` fusiona en `main` y pasa los tests; `scripts/limpiar.sh` borra worktrees y ramas.
 
 ## Mapa de archivos
 - `src/shared/protocol.ts`: tipos de los mensajes WebSocket (contrato entre servidor y UI).
@@ -31,5 +32,5 @@ App de preguntas en directo (nombre provisional, se puede renombrar). El profeso
 - Debe aguantar al menos 40 jugadores en una sala.
 - Nunca subas secretos (`.env` está en .gitignore).
 - Trabaja en tu propia rama (o worktree), haz commits pequeños con mensajes convencionales (`feat:`, `fix:`, `docs:`, `chore:`) y no hagas push a `main`.
-- Skills en `.claude/skills` y `.agents/skills` (también las ve opencode): grill-me, to-spec, to-tickets, tdd, thermo-nuclear-code-quality-review. Ayudantes: grilling (la usa grill-me) y codebase-design (la usa tdd).
-- Las skills con `disable-model-invocation` (grill-me, to-spec, to-tickets, thermo-nuclear-code-quality-review) no salen en la lista del modelo: se llaman por nombre (`/to-spec`, `/grill-me`...).
+- Skills en `.claude/skills` y `.agents/skills` (también las ve opencode): grill-me, to-spec, to-tickets, tdd, thermo-nuclear-code-quality-review, orquestar. Ayudantes: grilling (la usa grill-me) y codebase-design (la usa tdd).
+- Las skills con `disable-model-invocation` (grill-me, to-spec, to-tickets, thermo-nuclear-code-quality-review, orquestar) no salen en la lista del modelo: se llaman por nombre (`/to-spec`, `/grill-me`...).
