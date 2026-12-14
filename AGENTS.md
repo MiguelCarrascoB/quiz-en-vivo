@@ -7,6 +7,7 @@ App de preguntas en directo (nombre provisional, se puede renombrar). El profeso
 - `npm test`: vitest. Ejecútalo SIEMPRE antes de dar una tarea por terminada.
 - `scripts/demo.sh`: túnel cloudflared + servidor; `--lan` sin túnel.
 - `scripts/orquestar.sh` (dentro de herdr): worktrees `../quiz-server` y `../quiz-ui`, un agente por lado y un revisor. `scripts/fusionar.sh` fusiona en `main` y pasa los tests; `scripts/limpiar.sh` borra worktrees y ramas.
+- Permisos de los ejecutores: Claude usa `.claude/settings.json` (npm test y git sin preguntar; sin `git push` ni `git reset --hard`). opencode usa `permissions` de `opencode.json`: todo denegado salvo leer y editar dentro de su carpeta, `npm test`/`npx vitest` y git status/diff/log/show/add/commit; nunca push ni `reset --hard`; nada fuera de su worktree. Límite: en la shell, opencode comprueba el texto del comando, no las rutas, así que un comando permitido con una ruta de fuera solo se frena por la inferencia de directorios de opencode (no es un sandbox).
 
 ## Mapa de archivos
 - `src/shared/protocol.ts`: tipos de los mensajes WebSocket (contrato entre servidor y UI).

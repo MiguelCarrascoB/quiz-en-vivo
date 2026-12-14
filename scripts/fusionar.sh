@@ -4,14 +4,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Fallo de la fusión o de los tests: ofrece el plan B.
 fail() {
   echo "FAIL: $*" >&2
   echo "Plan B: git checkout 99-final (versión terminada de la app)." >&2
   exit 1
 }
+# Error de uso (no se ha fusionado nada): sin plan B.
+abort() { echo "ERROR: $*" >&2; exit 1; }
 
-[[ "$(git branch --show-current)" == main ]] || fail "ejecútalo desde la rama main."
-[[ -z "$(git status --porcelain)" ]] || fail "hay cambios sin commit en main."
+[[ "$(git branch --show-current)" == main ]] || abort "ejecútalo desde la rama main."
+[[ -z "$(git status --porcelain)" ]] || abort "hay cambios sin commit en main."
 
 START="$(git rev-parse --short HEAD)"
 merged=0
@@ -27,7 +30,7 @@ for branch in feat/server feat/ui; do
   fi
   merged=$((merged + 1))
 done
-(( merged )) || fail "no hay ramas feat/server ni feat/ui que fusionar."
+(( merged )) || abort "no hay ramas feat/server ni feat/ui que fusionar."
 
 echo "==> npm test"
 npm test || fail "los tests no pasan tras fusionar. Para deshacer: git reset --hard $START"

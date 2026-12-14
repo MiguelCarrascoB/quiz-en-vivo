@@ -69,9 +69,12 @@ prompt_agent() {
   run herdr agent prompt "$1" "$2" --wait --until working --until blocked --timeout 60000 >/dev/null
 }
 
+# Busca LISTO en una línea propia (el encargo lo escribe entre comillas, así que no cuenta).
+# Admite los bordes de caja que dibujan las interfaces de los agentes.
 said_done() {
   (( DRY_RUN )) && return 0
-  herdr agent read "$1" --source recent-unwrapped --lines 60 | grep -q 'LISTO'
+  herdr agent read "$1" --source recent-unwrapped --lines 60 \
+    | grep -qE '^[[:space:]│┃█▌]*LISTO[[:space:]│┃█▌]*$'
 }
 
 # --- Comprobaciones ---------------------------------------------------------
@@ -130,7 +133,7 @@ task_for() {
     "Resuelve los tickets docs/tickets/$1-*.md en orden, con TDD (skill tdd) cuando haya lógica que probar." \
     "Toca solo tu área: $(area "$1"). Si hace falta cambiar el protocolo o el área ajena, no lo hagas: explícalo al final." \
     "Verifica solo con npm test (no arranques el servidor). Haz commits pequeños en feat/$1 con mensajes convencionales; no hagas push ni cambies de rama." \
-    "Cuando todo esté hecho y npm test pase, termina tu respuesta con la palabra LISTO."
+    "Cuando todo esté hecho y npm test pase, escribe «LISTO» solo, en la última línea de tu respuesta."
 }
 
 for i in "${!SIDES[@]}"; do
@@ -160,7 +163,9 @@ REVIEW="/thermo-nuclear-code-quality-review Revisa los cambios de${BRANCHES} (us
 info "Arranco el revisor"
 REVIEW_PANE="$(split --current --direction down --cwd "$ROOT" --no-focus)"
 [[ -n "$REVIEW_PANE" && "$REVIEW_PANE" != null ]] || fail "herdr no devolvió el panel del revisor."
-start_agent revisor --kind claude --pane "$REVIEW_PANE" --timeout 120000
+# dontAsk: lo no permitido se deniega sin preguntar. Sin edición ni commits: solo lee.
+start_agent revisor --kind claude --pane "$REVIEW_PANE" --timeout 120000 -- \
+  --permission-mode dontAsk --disallowedTools "Edit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*)"
 prompt_agent revisor "$REVIEW"
 wait_agent revisor
 
