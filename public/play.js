@@ -5,6 +5,7 @@ let joined = false;
 let question = null;
 let chosen = null;
 let nickname = '';
+let pending = null;
 
 function saved() {
   return JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -18,7 +19,7 @@ function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(proto + '://' + location.host + '/ws');
   ws.onopen = () => {
-    const s = saved();
+    const s = pending || saved();
     if (s) ws.send(JSON.stringify({ t: 'join', roomCode: s.roomCode, nickname: s.nickname }));
   };
   ws.onmessage = (ev) => handle(JSON.parse(ev.data));
@@ -34,7 +35,8 @@ function handle(m) {
     case 'joined':
       joined = true;
       nickname = m.nickname;
-      localStorage.setItem(KEY, JSON.stringify({ roomCode: saved().roomCode, nickname: m.nickname }));
+      localStorage.setItem(KEY, JSON.stringify({ roomCode: (pending || saved()).roomCode, nickname: m.nickname }));
+      pending = null;
       $('error').textContent = '';
       $('join-form').classList.add('hidden');
       $('game').classList.remove('hidden');
@@ -75,7 +77,8 @@ function handle(m) {
     }
     case 'error':
       $('error').textContent = m.message;
-      if (!joined && (m.message === 'Sala no encontrada')) {
+      if (!joined) {
+        pending = null;
         localStorage.removeItem(KEY);
         $('join-form').classList.remove('hidden');
         $('game').classList.add('hidden');
@@ -86,6 +89,10 @@ function handle(m) {
 
 function answer(i) {
   if (chosen !== null || !question) return;
+  if (ws.readyState !== WebSocket.OPEN) {
+    $('status').textContent = 'Conectando…';
+    return;
+  }
   chosen = i;
   ws.send(JSON.stringify({ t: 'answer', questionId: question.id, option: i }));
   [...$('options').children].forEach((b, j) => {
@@ -103,8 +110,13 @@ $('join-form').onsubmit = (e) => {
     $('error').textContent = 'Escribe el código y tu nombre';
     return;
   }
-  localStorage.setItem(KEY, JSON.stringify({ roomCode, nickname: nick }));
-  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'join', roomCode, nickname: nick }));
+  if (ws.readyState !== WebSocket.OPEN) {
+    $('error').textContent = '';
+    $('status').textContent = 'Conectando…';
+    return;
+  }
+  pending = { roomCode, nickname: nick };
+  ws.send(JSON.stringify({ t: 'join', roomCode, nickname: nick }));
 };
 
 const urlRoom = new URLSearchParams(location.search).get('room');

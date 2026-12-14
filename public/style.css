@@ -5,7 +5,7 @@ input { font-size: 1.5rem; padding: 12px; width: 100%; box-sizing: border-box; m
 #options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
 #options button, #options .option { min-height: 96px; font-size: 1.6rem; }
 .option { padding: 16px; color: #fff; }
-.c0 { background: #d33; } .c1 { background: #36c; } .c2 { background: #c80; } .c3 { background: #292; }
+.c0 { background: #0f766e; } .c1 { background: #6d28d9; } .c2 { background: #c2410c; } .c3 { background: #334155; }
 .dim { opacity: 0.35; }
 .chosen { outline: 6px solid #000; }
 #btn-start, #btn-next, #join-form button { background: #333; }
