@@ -31,7 +31,7 @@ Si falta algo, hazlo antes y haz commit. Si solo hay tickets de un lado, el scri
    - espera a los dos (máximo `ESPERA_MIN`, 30 min por defecto) y abre un panel abajo a la izquierda con el agente `revisor` (Claude Code), que revisa `main...feat/server` y `main...feat/ui` contra `docs/spec.md` con `/thermo-nuclear-code-quality-review`.
 3. Mientras corre, consulta su salida de vez en cuando. Si aparece `AVISO: ... espera una respuesta`, dile a Miguel qué panel mirar: no contestes tú por el agente.
 4. Al terminar, resume a la clase el informe del revisor (solo lo importante). Si hay algo grave, pide al ejecutor que lo arregle con `herdr agent prompt server "..."` (o `ui`) y espera con `herdr agent wait`.
-5. Fusiona: `scripts/fusionar.sh` une `feat/server` y luego `feat/ui` en `main` y pasa `npm test`. Imprime `PASS` o `FAIL` con el plan B (`git reset --hard 99-final`, en `main`).
+5. Fusiona: `scripts/fusionar.sh` une `feat/server` y luego `feat/ui` en `main` y pasa `npm test`. Imprime `PASS` o `FAIL` con el plan B (`git reset --hard 99-final`, en `main`). Tú tienes denegado `git reset --hard`: si sale FAIL, no lo intentes; dile a Miguel que lo teclee él en una terminal.
 6. Para repetir desde cero: cierra los paneles de los agentes y ejecuta `scripts/limpiar.sh` (borra los dos worktrees y sus ramas; se niega si hay commits sin fusionar, salvo con `--force`).
 
 ## Plan manual (si el script falla)

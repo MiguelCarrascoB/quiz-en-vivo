@@ -70,6 +70,6 @@ Single-context, sin `GLOSSARY.md` ni ADRs: el vocabulario está en este archivo 
 - No añadas base de datos, autenticación ni paso de build.
 - Debe aguantar al menos 40 jugadores en una sala.
 - Nunca subas secretos (`.env` está en .gitignore).
-- Trabaja en tu propia rama (o worktree), haz commits pequeños con mensajes convencionales (`feat:`, `fix:`, `docs:`, `chore:`) y no hagas push a `main`.
+- Ejecutores: trabaja en tu propia rama (o worktree), haz commits pequeños con mensajes convencionales (`feat:`, `fix:`, `docs:`, `chore:`) y no hagas push a `main`. El orquestador sí hace commit en `main` (spec, tickets, protocolo) antes de repartir, pero tampoco hace push.
 - Skills en `.claude/skills` y `.agents/skills` (también las ve opencode): grill-me, to-spec, to-tickets, tdd, thermo-nuclear-code-quality-review, orquestar. Ayudantes: grilling (la usa grill-me) y codebase-design (la usa tdd).
 - Las skills con `disable-model-invocation` (grill-me, to-spec, to-tickets, thermo-nuclear-code-quality-review, orquestar) no salen en la lista del modelo: se llaman por nombre (`/to-spec`, `/grill-me`...).

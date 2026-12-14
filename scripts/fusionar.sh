@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 fail() {
   echo "FAIL: $*" >&2
   echo "Plan B: git reset --hard 99-final (versión terminada de la app, sin salir de main)." >&2
+  echo "Tecléalo en una terminal: los agentes tienen denegado git reset --hard." >&2
   exit 1
 }
 # Error de uso (no se ha fusionado nada): sin plan B.
