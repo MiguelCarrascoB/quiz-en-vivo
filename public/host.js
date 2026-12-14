@@ -52,6 +52,8 @@ function handle(m) {
       for (const p of m.players) {
         const s = document.createElement('span');
         s.textContent = p.nickname;
+        s.title = 'Expulsar a ' + p.nickname;
+        s.onclick = () => kick(p.nickname);
         $('players').appendChild(s);
       }
       break;
@@ -99,6 +101,12 @@ function handle(m) {
       $('error').textContent = m.message;
       break;
   }
+}
+
+function kick(nickname) {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  if (!confirm('¿Expulsar a ' + nickname + '? No podrá volver a entrar con ese nombre.')) return;
+  ws.send(JSON.stringify({ t: 'kick', nickname }));
 }
 
 $('btn-start').onclick = () => ws.send(JSON.stringify({ t: 'start' }));

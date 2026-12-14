@@ -12,7 +12,8 @@ input { font-size: 1.5rem; padding: 12px; width: 100%; box-sizing: border-box; m
 #room-code { font-size: 6rem; font-weight: bold; margin: 0; }
 #qr { width: 280px; height: 280px; }
 #question { font-size: 2.5rem; }
-#players span { display: inline-block; margin: 4px 8px 4px 0; padding: 4px 10px; background: #eee; font-size: 1.2rem; }
+#players span { display: inline-block; margin: 4px 8px 4px 0; padding: 4px 10px; background: #eee; font-size: 1.2rem; cursor: pointer; }
+#players span:hover { text-decoration: line-through; }
 #leaderboard { font-size: 1.8rem; }
 #status, #score { font-size: 1.5rem; }
 .error { color: #b00; font-size: 1.3rem; }

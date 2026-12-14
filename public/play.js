@@ -6,6 +6,10 @@ let question = null;
 let chosen = null;
 let nickname = '';
 let pending = null;
+let stopped = false;
+// Close codes from the server (src/server/rooms.ts): replaced by another tab, kicked by the host.
+const CLOSE_REPLACED = 4001;
+const CLOSE_KICKED = 4002;
 
 function saved() {
   return JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -19,15 +23,30 @@ function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(proto + '://' + location.host + '/ws');
   ws.onopen = () => {
+    if ($('status').textContent === 'Conectando…') $('status').textContent = '';
     const s = pending || saved();
-    if (s) ws.send(JSON.stringify({ t: 'join', roomCode: s.roomCode, nickname: s.nickname }));
+    if (s) ws.send(JSON.stringify({ t: 'join', roomCode: s.roomCode, nickname: s.nickname, playerToken: s.playerToken }));
   };
   ws.onmessage = (ev) => handle(JSON.parse(ev.data));
-  ws.onclose = () => {
+  ws.onclose = (ev) => {
+    if (ev.code === CLOSE_REPLACED) return stop('Has entrado desde otra pestaña. Recarga para jugar aquí.');
+    if (stopped || ev.code === CLOSE_KICKED) return;
     if (joined) $('status').textContent = 'Conexión perdida. Reconectando...';
     joined = false;
     setTimeout(connect, 1500);
   };
+}
+
+// Stops reconnecting for good (kicked, or the session moved to another tab).
+function stop(message) {
+  stopped = true;
+  joined = false;
+  question = null;
+  $('options').innerHTML = '';
+  $('game').classList.add('hidden');
+  $('join-form').classList.add('hidden');
+  $('error').textContent = '';
+  $('status').textContent = message;
 }
 
 function handle(m) {
@@ -35,7 +54,10 @@ function handle(m) {
     case 'joined':
       joined = true;
       nickname = m.nickname;
-      localStorage.setItem(KEY, JSON.stringify({ roomCode: (pending || saved()).roomCode, nickname: m.nickname }));
+      localStorage.setItem(
+        KEY,
+        JSON.stringify({ roomCode: (pending || saved()).roomCode, nickname: m.nickname, playerToken: m.playerToken }),
+      );
       pending = null;
       $('error').textContent = '';
       $('join-form').classList.add('hidden');
@@ -75,6 +97,11 @@ function handle(m) {
       $('status').textContent = 'Fin del juego' + (me ? '. Has quedado en el puesto ' + pos + ' de ' + m.leaderboard.length : '');
       break;
     }
+    case 'kicked':
+      localStorage.removeItem(KEY);
+      pending = null;
+      stop('Has sido expulsado');
+      break;
     case 'error':
       $('error').textContent = m.message;
       if (!joined) {
@@ -110,13 +137,17 @@ $('join-form').onsubmit = (e) => {
     $('error').textContent = 'Escribe el código y tu nombre';
     return;
   }
+  // Same browser and room: send the saved token so the server can hand us back our player.
+  const s = saved();
+  const playerToken = s && s.roomCode === roomCode ? s.playerToken : undefined;
+  // Set before the readyState check: if still connecting, onopen sends it.
+  pending = { roomCode, nickname: nick, playerToken };
   if (ws.readyState !== WebSocket.OPEN) {
     $('error').textContent = '';
     $('status').textContent = 'Conectando…';
     return;
   }
-  pending = { roomCode, nickname: nick };
-  ws.send(JSON.stringify({ t: 'join', roomCode, nickname: nick }));
+  ws.send(JSON.stringify({ t: 'join', roomCode, nickname: nick, playerToken }));
 };
 
 const urlRoom = new URLSearchParams(location.search).get('room');
