@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 # Fallo de la fusión o de los tests: ofrece el plan B.
 fail() {
   echo "FAIL: $*" >&2
-  echo "Plan B: git checkout 99-final (versión terminada de la app)." >&2
+  echo "Plan B: git reset --hard 99-final (versión terminada de la app, sin salir de main)." >&2
   exit 1
 }
 # Error de uso (no se ha fusionado nada): sin plan B.
