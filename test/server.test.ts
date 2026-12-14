@@ -46,17 +46,30 @@ afterEach(async () => {
   cleanup = [];
 });
 
-async function setup(qs: Question[] = questions) {
-  const srv = await createServer({ port: 0, publicUrl, questions: qs });
+async function setup(qs: Question[] = questions, heartbeatMs?: number) {
+  const srv = await createServer({ port: 0, publicUrl, questions: qs, heartbeatMs });
   cleanup.push(() => srv.close());
-  const connect = async () => {
-    const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`);
+  const connect = async (wsOpts: WebSocket.ClientOptions = {}) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`, wsOpts);
     await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
     const c = new Client(ws);
     cleanup.push(() => c.close());
     return c;
   };
   return { srv, connect };
+}
+
+const closed = (c: Client) =>
+  new Promise<number>((resolve, reject) => {
+    if (c.ws.readyState === WebSocket.CLOSED) return reject(new Error('already closed'));
+    const timer = setTimeout(() => reject(new Error('timeout waiting for close')), 2000);
+    c.ws.once('close', (code) => (clearTimeout(timer), resolve(code)));
+  });
+
+async function joinAs(connect: () => Promise<Client>, roomCode: string, nickname: string, playerToken?: string) {
+  const p = await connect();
+  p.send({ t: 'join', roomCode, nickname, playerToken });
+  return p;
 }
 
 async function hostRoom(connect: () => Promise<Client>) {
@@ -80,7 +93,7 @@ describe('server', () => {
     const { host, room } = await hostRoom(connect);
     const p = await connect();
     p.send({ t: 'join', roomCode: room.roomCode, nickname: 'Ana' });
-    expect(await p.expect('joined')).toEqual({ t: 'joined', nickname: 'Ana', score: 0 });
+    expect(await p.expect('joined')).toEqual({ t: 'joined', nickname: 'Ana', score: 0, playerToken: expect.any(String) });
     expect((await host.expect('players')).players).toEqual([{ nickname: 'Ana', score: 0 }]);
   });
 
@@ -191,6 +204,103 @@ describe('server', () => {
     await Promise.all(players.map((p) => p.expect('joined')));
     host.send({ t: 'start' });
     await Promise.all(players.map((p) => p.expect('question')));
+  });
+
+  it('heartbeat terminates a socket that stops answering pings and frees its name', async () => {
+    const { connect } = await setup(questions, 40);
+    const { room } = await hostRoom(connect);
+    const healthy = await joinAs(connect, room.roomCode, 'Bea');
+    await healthy.expect('joined');
+    const silent = await connect({ autoPong: false });
+    silent.send({ t: 'join', roomCode: room.roomCode, nickname: 'Ana' });
+    await silent.expect('joined');
+    const code = await closed(silent);
+    expect(code).toBe(1006);
+    const again = await joinAs(connect, room.roomCode, 'ana');
+    expect((await again.expect('joined')).nickname).toBe('Ana');
+    expect(healthy.ws.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it('rejoin with the same playerToken takes over the connected socket', async () => {
+    const { connect } = await setup();
+    const { host, room } = await hostRoom(connect);
+    const p1 = await joinAs(connect, room.roomCode, 'Ana');
+    const first = await p1.expect('joined');
+    host.send({ t: 'start' });
+    await p1.expect('question');
+    p1.send({ t: 'answer', questionId: 'q1', option: 1 });
+    await host.expect('answers');
+    host.send({ t: 'next' });
+    await p1.expect('reveal');
+    const wasClosed = closed(p1);
+    const p2 = await joinAs(connect, room.roomCode, 'Ana', first.playerToken);
+    const second = await p2.expect('joined');
+    expect(second).toEqual({ t: 'joined', nickname: 'Ana', score: 100, playerToken: first.playerToken });
+    expect(await wasClosed).toBe(4001);
+    host.send({ t: 'next' });
+    await p2.expect('question');
+    p2.send({ t: 'answer', questionId: 'q2', option: 0 });
+    expect((await host.expect('answers')).count).toBe(1);
+  });
+
+  it('rejoin with a connected name and a different token is rejected', async () => {
+    const { connect } = await setup();
+    const { room } = await hostRoom(connect);
+    const p1 = await joinAs(connect, room.roomCode, 'Ana');
+    await p1.expect('joined');
+    for (const token of [undefined, 'otro-navegador']) {
+      const p2 = await joinAs(connect, room.roomCode, 'ANA', token);
+      expect((await p2.expect('error')).message).toBe('Ese nombre ya está en uso');
+    }
+    expect(p1.ws.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it('host kicks a player: removed, notified, closed and the name is banned', async () => {
+    const { connect } = await setup();
+    const { host, room } = await hostRoom(connect);
+    const ana = await joinAs(connect, room.roomCode, 'Ana');
+    const { playerToken } = await ana.expect('joined');
+    const bob = await joinAs(connect, room.roomCode, 'Bob');
+    await bob.expect('joined');
+    await host.expect('players');
+    await host.expect('players');
+    // a player cannot kick
+    bob.send({ t: 'kick', nickname: 'Ana' });
+    expect(await host.silence('players')).toBe(true);
+    const wasClosed = closed(ana);
+    host.send({ t: 'kick', nickname: 'ana' });
+    await ana.expect('kicked');
+    expect(await wasClosed).toBe(4002);
+    expect((await host.expect('players')).players).toEqual([{ nickname: 'Bob', score: 0 }]);
+    for (const [nick, token] of [['Ana', playerToken], [' aNa ', undefined]] as const) {
+      const back = await joinAs(connect, room.roomCode, nick, token);
+      expect((await back.expect('error')).message).toBe('Has sido expulsado de esta sala');
+    }
+    expect(bob.ws.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it('a host socket replaced by a reattach loses host rights', async () => {
+    const { connect } = await setup();
+    const { host, room } = await hostRoom(connect);
+    const p = await joinAs(connect, room.roomCode, 'Ana');
+    await p.expect('joined');
+    const host2 = await connect();
+    host2.send({ t: 'host', roomCode: room.roomCode, hostToken: room.hostToken });
+    await host2.expect('room');
+    host.send({ t: 'kick', nickname: 'Ana' });
+    host.send({ t: 'start' });
+    expect(await p.silence('question')).toBe(true);
+    expect(await p.silence('kicked', 0)).toBe(true);
+    host2.send({ t: 'start' });
+    await p.expect('question');
+  });
+
+  it('rejects messages larger than 4 KiB', async () => {
+    const { connect } = await setup();
+    const c = await connect();
+    const wasClosed = closed(c);
+    c.send(JSON.stringify({ t: 'join', roomCode: '0000', nickname: 'x'.repeat(5000) }));
+    expect(await wasClosed).toBe(1009);
   });
 
   it('GET /qr.svg?room=1234 returns an svg', async () => {

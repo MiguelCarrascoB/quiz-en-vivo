@@ -4,6 +4,10 @@ import type { ClientMsg, Question, ServerMsg } from '../shared/protocol.js';
 import { Game } from './game.js';
 
 const CODE_LENGTH = 4;
+/** Close code for a player socket replaced by the same browser (same playerToken). */
+export const CLOSE_REPLACED = 4001;
+/** Close code for a player socket expelled by the host. */
+export const CLOSE_KICKED = 4002;
 
 export class Room {
   readonly game: Game;
@@ -14,6 +18,10 @@ export class Room {
   private index = -1;
   private revealed = false;
   private ended = false;
+  /** playerToken per lowercased nickname: proves a rejoin comes from the same browser. */
+  private tokens = new Map<string, string>();
+  /** Lowercased nicknames expelled by the host. */
+  private banned = new Set<string>();
 
   constructor(
     readonly code: string,
@@ -37,13 +45,28 @@ export class Room {
     if (this.host === ws) this.host = null;
   }
 
-  join(ws: WebSocket, nickname: string): void {
+  join(ws: WebSocket, nickname: string, playerToken?: string): void {
+    const name = nickname.trim();
+    const key = name.toLowerCase();
+    if (this.banned.has(key)) return send(ws, { t: 'error', message: 'Has sido expulsado de esta sala' });
+    const known = this.tokens.get(key);
+    const old = this.socketOf(key);
+    // Same browser (same token) while the old socket is still connected: take it over.
+    if (old && playerToken !== undefined && playerToken === known) {
+      this.players.delete(old);
+      this.game.markDisconnected(name);
+      old.close(CLOSE_REPLACED, 'replaced');
+    }
     const res = this.game.join(nickname);
     if (!res.ok) return send(ws, { t: 'error', message: res.error });
-    const name = nickname.trim();
+    let token = known;
+    if (!token || playerToken !== token) {
+      token = randomUUID();
+      this.tokens.set(key, token);
+    }
     this.players.set(ws, name);
-    const me = this.game.leaderboard().find((p) => p.nickname.toLowerCase() === name.toLowerCase());
-    send(ws, { t: 'joined', nickname: me?.nickname ?? name, score: me?.score ?? 0 });
+    const me = this.game.leaderboard().find((p) => p.nickname.toLowerCase() === key);
+    send(ws, { t: 'joined', nickname: me?.nickname ?? name, score: me?.score ?? 0, playerToken: token });
     if (this.current && !this.revealed) send(ws, this.questionMsg(this.current));
     this.sendPlayersToHost();
   }
@@ -54,6 +77,21 @@ export class Room {
     this.players.delete(ws);
     this.game.markDisconnected(name);
     this.sendPlayersToHost();
+  }
+
+  kick(nickname: string): void {
+    const key = nickname.trim().toLowerCase();
+    if (!this.game.remove(key)) return;
+    this.banned.add(key);
+    this.tokens.delete(key);
+    const ws = this.socketOf(key);
+    if (ws) {
+      this.players.delete(ws);
+      send(ws, { t: 'kicked' });
+      ws.close(CLOSE_KICKED, 'kicked');
+    }
+    this.sendPlayersToHost();
+    if (this.current && !this.revealed) this.toHost({ t: 'answers', count: this.game.answerCount() });
   }
 
   start(): void {
@@ -80,6 +118,11 @@ export class Room {
     if (this.game.answer(nickname, msg.questionId, msg.option)) {
       this.toHost({ t: 'answers', count: this.game.answerCount() });
     }
+  }
+
+  private socketOf(key: string): WebSocket | undefined {
+    for (const [ws, name] of this.players) if (name.toLowerCase() === key) return ws;
+    return undefined;
   }
 
   private present(q: Question): void {

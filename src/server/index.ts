@@ -27,6 +27,8 @@ export async function createServer(opts: {
   port: number;
   publicUrl: string;
   questions: Question[];
+  /** Ping interval; sockets that miss a pong are terminated. 10 s by default. */
+  heartbeatMs?: number;
 }): Promise<{ port: number; close(): Promise<void> }> {
   const rooms = new Rooms(opts.questions, opts.publicUrl);
   const sessions = new Map<WebSocket, Session>();
@@ -37,9 +39,25 @@ export async function createServer(opts: {
       res.end();
     });
   });
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+
+  // Heartbeat: a phone that locks or loses signal never sends a close frame. Without this its
+  // player would stay "connected" and the same name could not rejoin.
+  const alive = new WeakSet<WebSocket>();
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!alive.has(ws)) {
+        ws.terminate();
+        continue;
+      }
+      alive.delete(ws);
+      ws.ping();
+    }
+  }, opts.heartbeatMs ?? 10_000);
 
   wss.on('connection', (ws) => {
+    alive.add(ws);
+    ws.on('pong', () => alive.add(ws));
     ws.on('error', () => {});
     ws.on('message', (raw) => {
       try {
@@ -80,16 +98,20 @@ export async function createServer(opts: {
         const room = typeof msg.roomCode === 'string' ? rooms.get(msg.roomCode) : undefined;
         if (!room) return send(ws, { t: 'error', message: 'Sala no encontrada' });
         if (typeof msg.nickname !== 'string') return send(ws, { t: 'error', message: 'Nombre no válido' });
+        const token = typeof msg.playerToken === 'string' ? msg.playerToken : undefined;
         const before = room.players.has(ws);
-        room.join(ws, msg.nickname);
+        room.join(ws, msg.nickname, token);
         if (!before && room.players.has(ws)) sessions.set(ws, { room, role: 'player' });
         return;
       }
       case 'start':
-        if (session?.role === 'host') session.room.start();
+        if (isHost(ws, session)) session.room.start();
         return;
       case 'next':
-        if (session?.role === 'host') session.room.next();
+        if (isHost(ws, session)) session.room.next();
+        return;
+      case 'kick':
+        if (isHost(ws, session) && typeof msg.nickname === 'string') session.room.kick(msg.nickname);
         return;
       case 'answer':
         if (session?.role === 'player') session.room.answer(ws, msg);
@@ -108,12 +130,18 @@ export async function createServer(opts: {
     port,
     close: () =>
       new Promise<void>((resolve) => {
+        clearInterval(heartbeat);
         for (const c of wss.clients) c.terminate();
         wss.close();
         server.closeAllConnections();
         server.close(() => resolve());
       }),
   };
+}
+
+/** Only the socket currently attached as host (not one replaced by a reattach) may control the room. */
+function isHost(ws: WebSocket, s: Session | undefined): s is Session {
+  return s?.role === 'host' && s.room.host === ws;
 }
 
 function parse(text: string): ClientMsg | null {

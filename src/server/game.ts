@@ -31,6 +31,12 @@ export class Game {
     if (p) p.connected = false;
   }
 
+  remove(nickname: string): boolean {
+    const key = nickname.trim().toLowerCase();
+    this.answered.delete(key);
+    return this.players.delete(key);
+  }
+
   start(): Question {
     return this.goTo(0)!;
   }
