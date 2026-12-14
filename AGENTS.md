@@ -19,10 +19,48 @@ App de preguntas en directo (nombre provisional, se puede renombrar). El profeso
 - `docs/mejoras-posibles.md`: menú de mejoras y a quién le toca cada una.
 
 ## Protocolo (resumen, la verdad está en protocol.ts)
-- Cliente a servidor: `host` (`roomCode?`, `hostToken?`), `join`, `start`, `next`, `answer`.
-- Servidor a cliente: `room` (con `roomCode`, `joinUrl`, `hostToken`), `players`, `joined`, `question`, `answers`, `reveal`, `end`, `error`.
-- `hostToken` llega en el mensaje `room` y el anfitrión lo guarda para reconectar a su sala: el servidor lo exige en `host` con `roomCode`.
+- Cliente a servidor: `host` (`roomCode?`, `hostToken?`), `join` (`playerToken?`), `start`, `next`, `answer`, `kick` (solo anfitrión).
+- Servidor a cliente: `room` (con `roomCode`, `joinUrl`, `hostToken`), `players`, `joined` (con `playerToken`), `question`, `answers`, `reveal`, `end`, `kicked`, `error`.
+- `hostToken` llega en el mensaje `room` y el anfitrión lo guarda para reconectar a su sala: el servidor lo exige en `host` con `roomCode`. Solo el último socket enganchado como anfitrión manda.
+- `playerToken` llega en `joined` y el móvil lo guarda en `localStorage`: con el mismo token, un `join` con un nombre conectado recupera el jugador (cierra el socket viejo con código 4001); con otro token, «Ese nombre ya está en uso». `kick` quita al jugador, le envía `kicked`, cierra con 4002 y veta ese nombre en la sala.
+- Latido: el servidor hace ping cada 10 s y corta los sockets que no responden (móvil bloqueado), así el nombre queda libre para volver. Mensajes de más de 4 KiB cierran el socket.
 - Cambia `src/shared/protocol.ts` solo en la rama `main`, antes de repartir tareas.
+
+## Tickets y spec
+No hay tracker externo: ni GitHub Issues ni `.scratch/`. Todo vive en `docs/` y se hace commit en `main` antes de repartir (los worktrees solo ven commits).
+- Spec: un solo archivo, `docs/spec.md`.
+- Tickets: un archivo por ticket, `docs/tickets/<server|ui>-NN-<slug>.md` (`NN` desde `01` por lado, en orden de dependencia). Cada ticket es de **un solo lado**: `server` toca `src/server` y `test`; `ui` toca `public`. Esto anula a propósito la regla de rebanadas verticales de `to-tickets`: hay dos ejecutores en paralelo, uno por lado. Si una mejora toca los dos lados, haz un ticket por lado.
+- En los tickets **sí** se pueden listar archivos (los que toca y los que no), aunque `to-tickets` diga lo contrario.
+- Si la mejora cambia el protocolo, el cambio va a `src/shared/protocol.ts` en `main`, con commit, **antes** de repartir; ningún ticket lo toca.
+- Formato de ticket:
+
+```markdown
+# server-01: Puntos por rapidez
+
+**Qué construir:** responder antes da más puntos.
+**Archivos:** src/server/game.ts, test/game.test.ts
+**No toques:** public/, src/shared/protocol.ts
+**Bloqueado por:** ninguno
+**Estado:** ready-for-agent
+
+- [ ] Acierto al instante: 200 puntos
+- [ ] Acierto al final: 100 puntos
+- [ ] Fallo: 0 puntos
+```
+
+## Agent skills
+
+### Issue tracker
+
+Archivos Markdown en `docs/` (`docs/spec.md` y `docs/tickets/<server|ui>-NN-<slug>.md`), con commit en `main`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Sin etiquetas: el estado va en la línea `**Estado:**` del ticket (`ready-for-agent` al crearlo). See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context, sin `GLOSSARY.md` ni ADRs: el vocabulario está en este archivo y en `src/shared/protocol.ts`.
 
 ## Reglas para agentes
 - Cada ejecutor edita solo su área. Servidor: `src/server` y `test`. UI: `public`. Si necesitas tocar el área ajena, avisa al orquestador.
