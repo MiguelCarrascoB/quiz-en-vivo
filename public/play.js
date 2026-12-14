@@ -1,0 +1,117 @@
+const $ = (id) => document.getElementById(id);
+const KEY = 'quizzo-player';
+let ws;
+let joined = false;
+let question = null;
+let chosen = null;
+let nickname = '';
+
+function saved() {
+  return JSON.parse(localStorage.getItem(KEY) || 'null');
+}
+
+function setScore(n) {
+  $('score').textContent = nickname + ' - Puntos: ' + n;
+}
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(proto + '://' + location.host + '/ws');
+  ws.onopen = () => {
+    const s = saved();
+    if (s) ws.send(JSON.stringify({ t: 'join', roomCode: s.roomCode, nickname: s.nickname }));
+  };
+  ws.onmessage = (ev) => handle(JSON.parse(ev.data));
+  ws.onclose = () => {
+    if (joined) $('status').textContent = 'Conexión perdida. Reconectando...';
+    joined = false;
+    setTimeout(connect, 1500);
+  };
+}
+
+function handle(m) {
+  switch (m.t) {
+    case 'joined':
+      joined = true;
+      nickname = m.nickname;
+      localStorage.setItem(KEY, JSON.stringify({ roomCode: saved().roomCode, nickname: m.nickname }));
+      $('error').textContent = '';
+      $('join-form').classList.add('hidden');
+      $('game').classList.remove('hidden');
+      setScore(m.score);
+      $('status').textContent = 'Esperando a que empiece...';
+      break;
+    case 'question':
+      question = m.question;
+      chosen = null;
+      $('status').textContent = 'Pregunta ' + (m.index + 1) + ' de ' + m.total + ': elige una respuesta';
+      $('options').innerHTML = '';
+      m.question.options.forEach((text, i) => {
+        const b = document.createElement('button');
+        b.className = 'c' + (i % 4);
+        b.textContent = text;
+        b.onclick = () => answer(i);
+        $('options').appendChild(b);
+      });
+      break;
+    case 'reveal': {
+      const ok = chosen === m.correct;
+      const me = m.leaderboard.find((p) => p.nickname === nickname);
+      if (me) setScore(me.score);
+      $('status').textContent = chosen === null ? 'No has respondido' : ok ? '¡Correcto!' : 'Incorrecto';
+      [...$('options').children].forEach((b, i) => {
+        b.disabled = true;
+        b.classList.toggle('dim', i !== m.correct);
+      });
+      break;
+    }
+    case 'end': {
+      const me = m.leaderboard.find((p) => p.nickname === nickname);
+      const pos = m.leaderboard.indexOf(me) + 1;
+      $('options').innerHTML = '';
+      if (me) setScore(me.score);
+      $('status').textContent = 'Fin del juego' + (me ? '. Has quedado en el puesto ' + pos + ' de ' + m.leaderboard.length : '');
+      break;
+    }
+    case 'error':
+      $('error').textContent = m.message;
+      if (!joined && (m.message === 'Sala no encontrada')) {
+        localStorage.removeItem(KEY);
+        $('join-form').classList.remove('hidden');
+        $('game').classList.add('hidden');
+      }
+      break;
+  }
+}
+
+function answer(i) {
+  if (chosen !== null || !question) return;
+  chosen = i;
+  ws.send(JSON.stringify({ t: 'answer', questionId: question.id, option: i }));
+  [...$('options').children].forEach((b, j) => {
+    b.disabled = true;
+    b.classList.toggle('chosen', j === i);
+  });
+  $('status').textContent = 'Respuesta enviada. Esperando al resto...';
+}
+
+$('join-form').onsubmit = (e) => {
+  e.preventDefault();
+  const roomCode = $('room').value.trim();
+  const nick = $('nickname').value.trim();
+  if (!roomCode || !nick) {
+    $('error').textContent = 'Escribe el código y tu nombre';
+    return;
+  }
+  localStorage.setItem(KEY, JSON.stringify({ roomCode, nickname: nick }));
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'join', roomCode, nickname: nick }));
+};
+
+const urlRoom = new URLSearchParams(location.search).get('room');
+if (urlRoom) $('room').value = urlRoom;
+const s = saved();
+if (s && (!urlRoom || urlRoom === s.roomCode)) {
+  $('room').value = s.roomCode;
+  $('nickname').value = s.nickname;
+}
+connect();

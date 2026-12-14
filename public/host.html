@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quizzo - Anfitrión</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<h1>Quizzo</h1>
+<p id="error" class="error"></p>
+<section id="lobby">
+  <p>Entra en la sala con este código o escanea el QR:</p>
+  <p id="room-code">----</p>
+  <img id="qr" alt="Código QR para unirse">
+  <h2>Jugadores (<span id="player-count">0</span>)</h2>
+  <div id="players"></div>
+  <button id="btn-start" disabled>Empezar</button>
+</section>
+<section id="game" class="hidden">
+  <p id="progress"></p>
+  <h2 id="question"></h2>
+  <div id="options"></div>
+  <p id="answer-count"></p>
+  <button id="btn-next">Siguiente</button>
+</section>
+<section id="results" class="hidden">
+  <h2 id="results-title">Clasificación</h2>
+  <ol id="leaderboard"></ol>
+</section>
+<script src="/host.js"></script>
+</body>
+</html>
