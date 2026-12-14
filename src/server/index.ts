@@ -1,0 +1,171 @@
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import QRCode from 'qrcode';
+import { WebSocketServer, type WebSocket } from 'ws';
+import type { ClientMsg, Question } from '../shared/protocol.js';
+import { Rooms, send, type Room } from './rooms.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+type Session = { room: Room; role: 'host' | 'player' };
+
+export async function createServer(opts: {
+  port: number;
+  publicUrl: string;
+  questions: Question[];
+}): Promise<{ port: number; close(): Promise<void> }> {
+  const rooms = new Rooms(opts.questions, opts.publicUrl);
+  const sessions = new Map<WebSocket, Session>();
+
+  const server = http.createServer((req, res) => {
+    handleHttp(req, res, opts.publicUrl).catch(() => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+  });
+  const wss = new WebSocketServer({ server, path: '/ws' });
+
+  wss.on('connection', (ws) => {
+    ws.on('error', () => {});
+    ws.on('message', (raw) => {
+      try {
+        handleMessage(ws, parse(raw.toString()));
+      } catch {
+        send(ws, { t: 'error', message: 'Mensaje no válido' });
+      }
+    });
+    ws.on('close', () => {
+      const s = sessions.get(ws);
+      sessions.delete(ws);
+      if (!s) return;
+      if (s.role === 'host') s.room.detachHost(ws);
+      else s.room.leave(ws);
+    });
+  });
+
+  function handleMessage(ws: WebSocket, msg: ClientMsg | null): void {
+    if (!msg) return send(ws, { t: 'error', message: 'Mensaje no válido' });
+    const session = sessions.get(ws);
+    switch (msg.t) {
+      case 'host': {
+        if (session) return;
+        let room: Room | undefined;
+        if (msg.roomCode !== undefined) {
+          room = typeof msg.roomCode === 'string' ? rooms.get(msg.roomCode) : undefined;
+          if (!room) return send(ws, { t: 'error', message: 'Sala no encontrada' });
+        } else {
+          room = rooms.create();
+        }
+        sessions.set(ws, { room, role: 'host' });
+        room.attachHost(ws);
+        return;
+      }
+      case 'join': {
+        if (session) return;
+        const room = typeof msg.roomCode === 'string' ? rooms.get(msg.roomCode) : undefined;
+        if (!room) return send(ws, { t: 'error', message: 'Sala no encontrada' });
+        if (typeof msg.nickname !== 'string') return send(ws, { t: 'error', message: 'Nombre no válido' });
+        const before = room.players.has(ws);
+        room.join(ws, msg.nickname);
+        if (!before && room.players.has(ws)) sessions.set(ws, { room, role: 'player' });
+        return;
+      }
+      case 'start':
+        if (session?.role === 'host') session.room.start();
+        return;
+      case 'next':
+        if (session?.role === 'host') session.room.next();
+        return;
+      case 'answer':
+        if (session?.role === 'player') session.room.answer(ws, msg);
+        return;
+    }
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(opts.port, resolve);
+  });
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : opts.port;
+
+  return {
+    port,
+    close: () =>
+      new Promise<void>((resolve) => {
+        for (const c of wss.clients) c.terminate();
+        wss.close();
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+function parse(text: string): ClientMsg | null {
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) && typeof v.t === 'string' ? (v as ClientMsg) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse, publicUrl: string): Promise<void> {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  if (url.pathname === '/qr.svg') {
+    const room = url.searchParams.get('room') ?? '';
+    const svg = await QRCode.toString(`${publicUrl}/play?room=${room}`, { type: 'svg', margin: 1 });
+    res.writeHead(200, { 'content-type': 'image/svg+xml' });
+    res.end(svg);
+    return;
+  }
+  let rel: string;
+  try {
+    rel = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
+  if (rel === '/') rel = '/host.html';
+  else if (rel === '/play') rel = '/play.html';
+  const file = path.join(PUBLIC_DIR, rel);
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) {
+    res.writeHead(404).end();
+    return;
+  }
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+}
+
+function lanIp(): string {
+  for (const list of Object.values(networkInterfaces()))
+    for (const i of list ?? []) if (i.family === 'IPv4' && !i.internal) return i.address;
+  return 'localhost';
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = Number(process.env.PORT ?? 3000);
+  const publicUrl = (process.env.PUBLIC_URL ?? `http://${lanIp()}:${port}`).replace(/\/+$/, '');
+  const questions = JSON.parse(readFileSync(path.join(ROOT, 'data/preguntas.json'), 'utf8')) as Question[];
+  const srv = await createServer({ port, publicUrl, questions });
+  console.log(`Quiz listo en puerto ${srv.port}\nURL pública: ${publicUrl}`);
+}
