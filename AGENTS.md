@@ -31,4 +31,5 @@ App de preguntas en directo (nombre provisional, se puede renombrar). El profeso
 - Debe aguantar al menos 40 jugadores en una sala.
 - Nunca subas secretos (`.env` está en .gitignore).
 - Trabaja en tu propia rama (o worktree), haz commits pequeños con mensajes convencionales (`feat:`, `fix:`, `docs:`, `chore:`) y no hagas push a `main`.
-- Skills disponibles en `.claude/skills` (también las ve opencode): grill-me, to-spec, to-tickets, tdd.
+- Skills en `.claude/skills` y `.agents/skills` (también las ve opencode): grill-me, to-spec, to-tickets, tdd, thermo-nuclear-code-quality-review. Ayudantes: grilling (la usa grill-me) y codebase-design (la usa tdd).
+- Las skills con `disable-model-invocation` (grill-me, to-spec, to-tickets, thermo-nuclear-code-quality-review) no salen en la lista del modelo: se llaman por nombre (`/to-spec`, `/grill-me`...).

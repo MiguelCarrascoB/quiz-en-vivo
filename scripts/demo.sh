@@ -36,7 +36,7 @@ for _ in $(seq 1 "$TUNNEL_TIMEOUT"); do
     cat "$LOG" >&2
     exit 1
   fi
-  URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$LOG" | head -n1 || true)"
+  URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$LOG" | grep -v '^https://api\.trycloudflare\.com$' | head -n1 || true)"
   [[ -n "$URL" ]] && break
   sleep 1
 done
@@ -56,4 +56,12 @@ echo "Túnel listo: $URL"
 # En segundo plano + wait: el trap actúa al instante en Ctrl-C o SIGTERM y mata ambos.
 PUBLIC_URL="$URL" PORT="$PORT" npm start &
 APP_PID=$!
+# Vigila ambos procesos (sin wait -n: compatible con bash 3.2 de macOS).
+while kill -0 "$APP_PID" 2>/dev/null; do
+  if ! kill -0 "$CF_PID" 2>/dev/null; then
+    echo "ERROR: El túnel se ha caído: reinicia o usa --lan" >&2
+    exit 1
+  fi
+  sleep 1
+done
 wait "$APP_PID"
