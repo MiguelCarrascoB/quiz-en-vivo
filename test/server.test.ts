@@ -112,9 +112,27 @@ describe('server', () => {
     host.close();
     await new Promise((r) => setTimeout(r, 100));
     const host2 = await connect();
-    host2.send({ t: 'host', roomCode: room.roomCode });
+    host2.send({ t: 'host', roomCode: room.roomCode, hostToken: room.hostToken });
     expect((await host2.expect('room')).roomCode).toBe(room.roomCode);
     expect((await host2.expect('players')).players).toEqual([{ nickname: 'Ana', score: 0 }]);
+  });
+
+  it('host reattach with wrong token is rejected and original host keeps control', async () => {
+    const { connect } = await setup();
+    const { host, room } = await hostRoom(connect);
+    const p = await connect();
+    p.send({ t: 'join', roomCode: room.roomCode, nickname: 'Ana' });
+    await p.expect('joined');
+    await host.expect('players');
+    for (const hostToken of [undefined, 'nope']) {
+      const evil = await connect();
+      evil.send({ t: 'host', roomCode: room.roomCode, hostToken });
+      expect((await evil.expect('error')).message).toBe('No autorizado');
+      evil.send({ t: 'start' });
+      expect(await p.silence('question')).toBe(true);
+    }
+    host.send({ t: 'start' });
+    await p.expect('question');
   });
 
   it('full round', async () => {
@@ -181,6 +199,12 @@ describe('server', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('image/svg+xml');
     expect(await res.text()).toContain('<svg');
+  });
+
+  it('qr.svg rejects invalid room codes with 400', async () => {
+    const { srv } = await setup();
+    for (const r of ['', 'abc', '12345'])
+      expect((await fetch(`http://127.0.0.1:${srv.port}/qr.svg?room=${r}`)).status).toBe(400);
   });
 
   it('static routes do not escape public/', async () => {

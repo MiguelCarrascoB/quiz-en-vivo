@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type { ClientMsg, Question, ServerMsg } from '../shared/protocol.js';
 import { Game } from './game.js';
@@ -6,6 +7,7 @@ const CODE_LENGTH = 4;
 
 export class Room {
   readonly game: Game;
+  readonly hostToken = randomUUID();
   host: WebSocket | null = null;
   readonly players = new Map<WebSocket, string>();
   private current: Question | null = null;
@@ -23,7 +25,7 @@ export class Room {
 
   attachHost(ws: WebSocket): void {
     this.host = ws;
-    send(ws, { t: 'room', roomCode: this.code, joinUrl: this.joinUrl });
+    send(ws, { t: 'room', roomCode: this.code, joinUrl: this.joinUrl, hostToken: this.hostToken });
     send(ws, { t: 'players', players: this.game.leaderboard() });
     if (this.current && !this.revealed) {
       send(ws, this.questionMsg(this.current));

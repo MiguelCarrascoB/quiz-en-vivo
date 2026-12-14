@@ -67,6 +67,7 @@ export async function createServer(opts: {
         if (msg.roomCode !== undefined) {
           room = typeof msg.roomCode === 'string' ? rooms.get(msg.roomCode) : undefined;
           if (!room) return send(ws, { t: 'error', message: 'Sala no encontrada' });
+          if (msg.hostToken !== room.hostToken) return send(ws, { t: 'error', message: 'No autorizado' });
         } else {
           room = rooms.create();
         }
@@ -128,6 +129,10 @@ async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse, p
   const url = new URL(req.url ?? '/', 'http://localhost');
   if (url.pathname === '/qr.svg') {
     const room = url.searchParams.get('room') ?? '';
+    if (!/^\d{4}$/.test(room)) {
+      res.writeHead(400).end();
+      return;
+    }
     const svg = await QRCode.toString(`${publicUrl}/play?room=${room}`, { type: 'svg', margin: 1 });
     res.writeHead(200, { 'content-type': 'image/svg+xml' });
     res.end(svg);
@@ -165,7 +170,14 @@ function lanIp(): string {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 3000);
   const publicUrl = (process.env.PUBLIC_URL ?? `http://${lanIp()}:${port}`).replace(/\/+$/, '');
-  const questions = JSON.parse(readFileSync(path.join(ROOT, 'data/preguntas.json'), 'utf8')) as Question[];
+  let questions: Question[];
+  try {
+    questions = JSON.parse(readFileSync(path.join(ROOT, 'data/preguntas.json'), 'utf8')) as Question[];
+    if (!Array.isArray(questions)) throw new Error('not an array');
+  } catch {
+    console.error('Error: no se pudo leer data/preguntas.json (falta o no es JSON válido).');
+    process.exit(1);
+  }
   const srv = await createServer({ port, publicUrl, questions });
   console.log(`Quiz listo en puerto ${srv.port}\nURL pública: ${publicUrl}`);
 }
