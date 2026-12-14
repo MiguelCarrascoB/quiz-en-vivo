@@ -1,0 +1,98 @@
+[
+  {
+    "id": "q1",
+    "text": "¿Qué es un harness en el contexto de un agente de código?",
+    "options": [
+      "El entorno que rodea al modelo: herramientas, permisos y bucle",
+      "Un modelo de lenguaje más grande",
+      "Un framework de tests",
+      "Un tipo de base de datos vectorial"
+    ],
+    "correct": 0,
+    "seconds": 20
+  },
+  {
+    "id": "q2",
+    "text": "¿Para qué sirve un git worktree?",
+    "options": [
+      "Para comprimir el historial",
+      "Para tener varias ramas abiertas a la vez en carpetas distintas",
+      "Para borrar ramas antiguas",
+      "Para firmar commits"
+    ],
+    "correct": 1,
+    "seconds": 20
+  },
+  {
+    "id": "q3",
+    "text": "¿Qué fichero lee el agente al empezar para conocer las reglas del proyecto?",
+    "options": [
+      "README.txt",
+      "package-lock.json",
+      "AGENTS.md",
+      "Dockerfile"
+    ],
+    "correct": 2,
+    "seconds": 20
+  },
+  {
+    "id": "q4",
+    "text": "¿Qué es un subagente?",
+    "options": [
+      "Un agente con menos permisos que el usuario",
+      "Un agente lanzado por otro para una tarea acotada con su propio contexto",
+      "Un plugin del editor",
+      "Una copia de seguridad del agente"
+    ],
+    "correct": 1,
+    "seconds": 20
+  },
+  {
+    "id": "q5",
+    "text": "¿Por qué conviene escribir tests antes de pedir cambios al agente?",
+    "options": [
+      "Para que el agente tarde más",
+      "Porque los tests son obligatorios en Git",
+      "Para tener una forma objetiva de comprobar que el cambio funciona",
+      "Para ahorrar tokens siempre"
+    ],
+    "correct": 2,
+    "seconds": 20
+  },
+  {
+    "id": "q6",
+    "text": "¿Qué es la ventana de contexto?",
+    "options": [
+      "La cantidad de texto que el modelo puede considerar a la vez",
+      "El tamaño de la pantalla del terminal",
+      "El tiempo máximo de respuesta",
+      "El número de usuarios simultáneos"
+    ],
+    "correct": 0,
+    "seconds": 20
+  },
+  {
+    "id": "q7",
+    "text": "¿Qué hace un servidor MCP?",
+    "options": [
+      "Compila código TypeScript",
+      "Expone herramientas y datos al agente mediante un protocolo estándar",
+      "Gestiona contraseñas",
+      "Aloja páginas web estáticas"
+    ],
+    "correct": 1,
+    "seconds": 20
+  },
+  {
+    "id": "q8",
+    "text": "¿Cuál es una buena práctica al revisar código generado por un agente?",
+    "options": [
+      "Aceptarlo si compila",
+      "Leer el diff y ejecutar los tests antes de confirmar",
+      "Pedirle que se revise a sí mismo y fiarse",
+      "Desactivar los permisos"
+    ],
+    "correct": 1,
+    "seconds": 20
+  }
+]
