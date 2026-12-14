@@ -142,6 +142,7 @@ function handle(m) {
     }
     case 'end': {
       hideTimer();
+      $('status').classList.remove('ok', 'bad');
       const me = m.leaderboard.find((p) => p.nickname === nickname);
       const pos = m.leaderboard.indexOf(me) + 1;
       $('options').innerHTML = '';
