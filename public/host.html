@@ -19,13 +19,20 @@
 </section>
 <section id="game" class="hidden">
   <p id="progress"></p>
-  <h2 id="question"></h2>
+  <div class="question-row">
+    <h2 id="question"></h2>
+    <div id="timer" class="hidden">
+      <span id="countdown">0</span>
+      <div class="timer-bar"><div id="timer-fill"></div></div>
+    </div>
+  </div>
   <div id="options"></div>
   <p id="answer-count"></p>
   <button id="btn-next">Siguiente</button>
 </section>
 <section id="results" class="hidden">
   <h2 id="results-title">Clasificación</h2>
+  <div id="podium" class="hidden"></div>
   <ol id="leaderboard"></ol>
 </section>
 <script src="/host.js"></script>
