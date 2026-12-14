@@ -7,9 +7,45 @@ let chosen = null;
 let nickname = '';
 let pending = null;
 let stopped = false;
+let timerId = null;
+let timerEnded = false;
 // Close codes from the server (src/server/rooms.ts): replaced by another tab, kicked by the host.
 const CLOSE_REPLACED = 4001;
 const CLOSE_KICKED = 4002;
+
+function clearTimer() {
+  if (timerId !== null) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+function hideTimer() {
+  clearTimer();
+  $('timer').classList.add('hidden');
+}
+
+function startTimer(endsAt, seconds) {
+  hideTimer();
+  timerEnded = false;
+  const maxMs = Math.max(1, seconds * 1000);
+  const render = () => {
+    const left = Math.min(maxMs, Math.max(0, endsAt - Date.now()));
+    $('countdown').textContent = Math.ceil(left / 1000);
+    $('timer-fill').style.width = (left / maxMs) * 100 + '%';
+    if (left <= 0) {
+      clearTimer();
+      timerEnded = true;
+      [...$('options').children].forEach((b) => (b.disabled = true));
+      if (chosen === null) {
+        $('status').textContent = 'Se acabó el tiempo';
+      }
+    }
+  };
+  render();
+  $('timer').classList.remove('hidden');
+  if (!timerEnded) timerId = setInterval(render, 100);
+}
 
 function saved() {
   return JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -42,6 +78,7 @@ function stop(message) {
   stopped = true;
   joined = false;
   question = null;
+  hideTimer();
   $('options').innerHTML = '';
   $('game').classList.add('hidden');
   $('join-form').classList.add('hidden');
@@ -77,8 +114,10 @@ function handle(m) {
         b.onclick = () => answer(i);
         $('options').appendChild(b);
       });
+      startTimer(m.endsAt, m.question.seconds);
       break;
     case 'reveal': {
+      hideTimer();
       const ok = chosen === m.correct;
       const me = m.leaderboard.find((p) => p.nickname === nickname);
       if (me) setScore(me.score);
@@ -90,6 +129,7 @@ function handle(m) {
       break;
     }
     case 'end': {
+      hideTimer();
       const me = m.leaderboard.find((p) => p.nickname === nickname);
       const pos = m.leaderboard.indexOf(me) + 1;
       $('options').innerHTML = '';
@@ -115,7 +155,7 @@ function handle(m) {
 }
 
 function answer(i) {
-  if (chosen !== null || !question) return;
+  if (chosen !== null || !question || timerEnded) return;
   if (ws.readyState !== WebSocket.OPEN) {
     $('status').textContent = 'Conectando…';
     return;

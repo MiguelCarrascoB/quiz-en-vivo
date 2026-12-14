@@ -3,6 +3,33 @@ const KEY = 'quizzo-host';
 const STARTED = 'quizzo-host-started';
 let playerCount = 0;
 let ws;
+let timerId = null;
+
+function clearTimer() {
+  if (timerId !== null) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+}
+
+function hideTimer() {
+  clearTimer();
+  $('timer').classList.add('hidden');
+}
+
+function startTimer(endsAt, seconds) {
+  hideTimer();
+  const maxMs = Math.max(1, seconds * 1000);
+  const render = () => {
+    const left = Math.min(maxMs, Math.max(0, endsAt - Date.now()));
+    $('countdown').textContent = Math.ceil(left / 1000);
+    $('timer-fill').style.width = (left / maxMs) * 100 + '%';
+    if (left <= 0) clearTimer();
+  };
+  render();
+  $('timer').classList.remove('hidden');
+  timerId = setInterval(render, 100);
+}
 
 function show(section) {
   for (const id of ['lobby', 'game', 'results']) $(id).classList.toggle('hidden', id !== section);
@@ -71,11 +98,13 @@ function handle(m) {
       });
       $('answer-count').textContent = 'Respuestas: 0 de ' + playerCount;
       $('btn-next').textContent = 'Mostrar respuesta';
+      startTimer(m.endsAt, m.question.seconds);
       break;
     case 'answers':
       $('answer-count').textContent = 'Respuestas: ' + m.count + ' de ' + playerCount;
       break;
     case 'reveal':
+      hideTimer();
       [...$('options').children].forEach((d, i) => d.classList.toggle('dim', i !== m.correct));
       $('btn-next').textContent = 'Siguiente';
       show('game');
@@ -84,6 +113,7 @@ function handle(m) {
       renderBoard(m.leaderboard);
       break;
     case 'end':
+      hideTimer();
       sessionStorage.removeItem(STARTED);
       show('results');
       $('results-title').textContent = 'Resultado final';
