@@ -8,6 +8,10 @@ input { font-size: 1.5rem; padding: 12px; width: 100%; box-sizing: border-box; m
 .c0 { background: #0f766e; } .c1 { background: #6d28d9; } .c2 { background: #c2410c; } .c3 { background: #334155; }
 .dim { opacity: 0.35; }
 .chosen { outline: 6px solid #000; }
+#options button.correct { outline: 6px solid #15803d; }
+#options button.wrong { outline: 6px solid #b91c1c; }
+#status.ok { color: #15803d; font-weight: bold; }
+#status.bad { color: #b91c1c; font-weight: bold; }
 #btn-start, #btn-next, #join-form button { background: #333; }
 #room-code { font-size: 6rem; font-weight: bold; margin: 0; }
 #qr { width: 280px; height: 280px; }

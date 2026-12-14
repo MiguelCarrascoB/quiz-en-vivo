@@ -105,6 +105,7 @@ function handle(m) {
     case 'question':
       question = m.question;
       chosen = null;
+      $('status').classList.remove('ok', 'bad');
       $('status').textContent = 'Pregunta ' + (m.index + 1) + ' de ' + m.total + ': elige una respuesta';
       $('options').innerHTML = '';
       m.question.options.forEach((text, i) => {
@@ -118,13 +119,24 @@ function handle(m) {
       break;
     case 'reveal': {
       hideTimer();
-      const ok = chosen === m.correct;
+      const you = m.you || { answered: chosen !== null, correct: chosen === m.correct, points: 0 };
       const me = m.leaderboard.find((p) => p.nickname === nickname);
       if (me) setScore(me.score);
-      $('status').textContent = chosen === null ? 'No has respondido' : ok ? '¡Correcto!' : 'Incorrecto';
+      $('status').classList.remove('ok', 'bad');
+      if (!you.answered) {
+        $('status').textContent = 'No has respondido';
+      } else if (you.correct) {
+        $('status').textContent = '¡Correcto! +' + you.points + ' puntos';
+        $('status').classList.add('ok');
+      } else {
+        $('status').textContent = 'Incorrecto';
+        $('status').classList.add('bad');
+      }
       [...$('options').children].forEach((b, i) => {
         b.disabled = true;
-        b.classList.toggle('dim', i !== m.correct);
+        b.classList.toggle('correct', i === m.correct);
+        b.classList.toggle('wrong', chosen === i && i !== m.correct);
+        b.classList.toggle('dim', i !== m.correct && i !== chosen);
       });
       break;
     }
