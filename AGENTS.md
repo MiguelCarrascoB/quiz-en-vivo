@@ -3,7 +3,7 @@
 App de preguntas en directo (nombre provisional, se puede renombrar). El profesor proyecta `/` (anfitrión), el alumnado entra con el móvil por el QR a `/play`. Sin base de datos, sin login, sin paso de build.
 
 ## Cómo ejecutar
-- `npm start`: servidor en el puerto 3000 (`PORT`). `PUBLIC_URL` fija la URL que codifica el QR.
+- `npm start`: servidor en el puerto 3000 (`PORT`). `PUBLIC_URL` fija la URL que codifica el QR. Carga `.env` si existe (nunca lo subas; plantilla en `.env.example`).
 - `npm test`: vitest. Ejecútalo SIEMPRE antes de dar una tarea por terminada.
 - `scripts/demo.sh`: túnel cloudflared + servidor; `--lan` sin túnel.
 - `scripts/orquestar.sh` (dentro de herdr): worktrees `../quiz-server` y `../quiz-ui`, un agente por lado y un revisor. `scripts/fusionar.sh` fusiona en `main` y pasa los tests; `scripts/limpiar.sh` borra worktrees y ramas.
@@ -14,6 +14,7 @@ App de preguntas en directo (nombre provisional, se puede renombrar). El profeso
 - `src/server/game.ts`: lógica pura del juego (puntos, jugadores, ranking).
 - `src/server/rooms.ts`: salas de 4 cifras, anfitrión, flujo de preguntas.
 - `src/server/index.ts`: HTTP estático, `/qr.svg?room=XXXX`, WebSocket en `/ws`.
+- `src/server/nickname.ts`: filtro de apodos (lista local + Gemini Decision si hay `GEMINI_API_KEY`; si falla, deja pasar). Se aplica en `join` antes de `Room.join`. No lo quites ni lo saltes; los tests nunca llaman a la red.
 - `public/`: `host.html|js` (pantalla del profesor), `play.html|js` (móvil), `style.css`.
 - `data/preguntas.json`: preguntas. `test/`: tests del servidor.
 - `docs/mejoras-posibles.md`: menú de mejoras y a quién le toca cada una.

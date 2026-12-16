@@ -10,6 +10,8 @@ npm start          # http://localhost:3000 (pantalla del anfitrión)
 npm test
 ```
 
+Filtro de apodos: copia `.env.example` a `.env` y pon `GEMINI_API_KEY` (Gemini Decision). Sin clave solo se aplica una lista local de palabras.
+
 ## Demo con túnel público
 
 ```

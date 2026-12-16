@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import QRCode from 'qrcode';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ClientMsg, Question } from '../shared/protocol.js';
+import { createNicknameCheck, type NicknameCheck } from './nickname.js';
 import { Rooms, send, type Room } from './rooms.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -29,9 +30,14 @@ export async function createServer(opts: {
   questions: Question[];
   /** Ping interval; sockets that miss a pong are terminated. 10 s by default. */
   heartbeatMs?: number;
+  /** Nickname filter; by default only the local word list (no network). */
+  checkNickname?: NicknameCheck;
 }): Promise<{ port: number; close(): Promise<void> }> {
   const rooms = new Rooms(opts.questions, opts.publicUrl);
   const sessions = new Map<WebSocket, Session>();
+  const checkNickname = opts.checkNickname ?? createNicknameCheck();
+  /** Sockets whose join is waiting for the nickname check. */
+  const pending = new WeakSet<WebSocket>();
 
   const server = http.createServer((req, res) => {
     handleHttp(req, res, opts.publicUrl).catch(() => {
@@ -94,14 +100,24 @@ export async function createServer(opts: {
         return;
       }
       case 'join': {
-        if (session) return;
+        if (session || pending.has(ws)) return;
         const room = typeof msg.roomCode === 'string' ? rooms.get(msg.roomCode) : undefined;
         if (!room) return send(ws, { t: 'error', message: 'Sala no encontrada' });
         if (typeof msg.nickname !== 'string') return send(ws, { t: 'error', message: 'Nombre no válido' });
+        const nickname = msg.nickname;
         const token = typeof msg.playerToken === 'string' ? msg.playerToken : undefined;
-        const before = room.players.has(ws);
-        room.join(ws, msg.nickname, token);
-        if (!before && room.players.has(ws)) sessions.set(ws, { room, role: 'player' });
+        pending.add(ws);
+        checkNickname(nickname)
+          .catch(() => true)
+          .then((allowed) => {
+            pending.delete(ws);
+            // The phone may have left (or joined) while we waited.
+            if (ws.readyState !== ws.OPEN || sessions.has(ws)) return;
+            if (!allowed) return send(ws, { t: 'error', message: 'Ese apodo no está permitido. Elige otro.' });
+            const before = room.players.has(ws);
+            room.join(ws, nickname, token);
+            if (!before && room.players.has(ws)) sessions.set(ws, { room, role: 'player' });
+          });
         return;
       }
       case 'start':
@@ -206,6 +222,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error('Error: no se pudo leer data/preguntas.json (falta o no es JSON válido).');
     process.exit(1);
   }
-  const srv = await createServer({ port, publicUrl, questions });
+  const apiKey = process.env.GEMINI_API_KEY || undefined;
+  const checkNickname = createNicknameCheck({
+    apiKey,
+    model: process.env.GEMINI_DECISION_MODEL || undefined,
+    threshold: process.env.NICK_THRESHOLD ? Number(process.env.NICK_THRESHOLD) : undefined,
+  });
+  const srv = await createServer({ port, publicUrl, questions, checkNickname });
+  console.log(apiKey ? 'Filtro de apodos: Gemini activo' : 'Filtro de apodos: solo lista local (sin GEMINI_API_KEY)');
   console.log(`Quiz listo en puerto ${srv.port}\nURL pública: ${publicUrl}`);
 }

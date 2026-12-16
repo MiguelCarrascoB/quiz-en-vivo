@@ -295,6 +295,50 @@ describe('server', () => {
     await p.expect('question');
   });
 
+  it('rejects a nickname the filter refuses and lets the player try another', async () => {
+    const srv = await createServer({ port: 0, publicUrl, questions, checkNickname: async (n) => n !== 'Malo' });
+    cleanup.push(() => srv.close());
+    const connect = async () => {
+      const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`);
+      await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
+      const c = new Client(ws);
+      cleanup.push(() => c.close());
+      return c;
+    };
+    const { host, room } = await hostRoom(connect);
+    const p = await connect();
+    p.send({ t: 'join', roomCode: room.roomCode, nickname: 'Malo' });
+    expect(await p.expect('error')).toEqual({ t: 'error', message: 'Ese apodo no está permitido. Elige otro.' });
+    expect(await host.silence('players')).toBe(true);
+    p.send({ t: 'join', roomCode: room.roomCode, nickname: 'Bueno' });
+    expect((await p.expect('joined')).nickname).toBe('Bueno');
+  });
+
+  it('a phone that leaves while its nickname is being checked leaves no ghost player', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const srv = await createServer({ port: 0, publicUrl, questions, checkNickname: async () => (await gate, true) });
+    cleanup.push(() => srv.close());
+    const connect = async () => {
+      const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`);
+      await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
+      const c = new Client(ws);
+      cleanup.push(() => c.close());
+      return c;
+    };
+    const { host, room } = await hostRoom(connect);
+    const p = await connect();
+    p.send({ t: 'join', roomCode: room.roomCode, nickname: 'Ana' });
+    await new Promise((r) => setTimeout(r, 50));
+    p.close();
+    await new Promise((r) => setTimeout(r, 50));
+    release();
+    expect(await host.silence('players', 200)).toBe(true);
+    const again = await connect();
+    again.send({ t: 'join', roomCode: room.roomCode, nickname: 'Ana' });
+    expect((await again.expect('joined')).nickname).toBe('Ana');
+  });
+
   it('rejects messages larger than 4 KiB', async () => {
     const { connect } = await setup();
     const c = await connect();
