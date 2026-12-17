@@ -9,6 +9,9 @@
         "baseURL": "http://localhost:1234/v1"
       },
       "models": {
+        "google/gemma-4-26b-a4b-qat": {
+          "name": "Gemma 4 26B A4B (LM Studio)"
+        },
         "zai-org/glm-4.7-flash": {
           "name": "GLM 4.7 Flash (LM Studio)"
         }
