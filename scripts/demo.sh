@@ -1,18 +1,43 @@
 #!/usr/bin/env bash
-# Arranca el quiz para la clase: túnel cloudflared + servidor con PUBLIC_URL.
-#   scripts/demo.sh         -> túnel público (los móviles entran por datos o wifi)
-#   scripts/demo.sh --lan   -> sin túnel, solo la red local (wifi compartida)
+# Arranca el quiz para la clase con una URL pública y el QR apuntando a ella.
+#   scripts/demo.sh               -> Tailscale Funnel: URL fija https://<mac>.<tailnet>.ts.net (por defecto)
+#   scripts/demo.sh --cloudflare  -> túnel rápido de cloudflared (URL nueva en cada arranque; plan B)
+#   scripts/demo.sh --lan         -> sin túnel, solo la red local (todos en la misma wifi)
+# Cloudflare WARP conectado rompe los dos túneles: desconéctalo antes (warp-cli disconnect).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PORT="${PORT:-3000}"
 TUNNEL_TIMEOUT=30
+MODE="${1:-funnel}"
 
-if [[ "${1:-}" == "--lan" ]]; then
+if [[ "$MODE" == "--lan" ]]; then
   echo "Modo LAN: sin túnel."
   exec npm start
 fi
 
+if command -v warp-cli >/dev/null && warp-cli status 2>/dev/null | grep -q 'Status update: Connected'; then
+  echo "ERROR: Cloudflare WARP está conectado y bloquea el túnel. Desconéctalo: warp-cli disconnect" >&2
+  exit 1
+fi
+
+if [[ "$MODE" == "funnel" ]]; then
+  command -v tailscale >/dev/null || { echo "ERROR: falta tailscale." >&2; exit 1; }
+  command -v jq >/dev/null || { echo "ERROR: falta jq (brew install jq)." >&2; exit 1; }
+  STATUS="$(tailscale status --json 2>/dev/null || true)"
+  [[ "$(jq -r '.BackendState // empty' <<<"$STATUS")" == Running && "$(jq -r '.Self.Online' <<<"$STATUS")" == true ]] \
+    || { echo "ERROR: Tailscale no está conectado (tailscale status). Plan B: scripts/demo.sh --cloudflare" >&2; exit 1; }
+  HOST="$(jq -r '.Self.DNSName' <<<"$STATUS")"
+  URL="https://${HOST%.}"
+  tailscale funnel --bg "$PORT" >/dev/null || { echo "ERROR: tailscale funnel falló. Plan B: scripts/demo.sh --cloudflare" >&2; exit 1; }
+  trap 'tailscale funnel --https=443 off >/dev/null 2>&1 || true' EXIT
+  trap 'exit 130' INT TERM
+  echo "Túnel listo: $URL (fija: el QR no cambia entre reinicios)"
+  PUBLIC_URL="$URL" PORT="$PORT" npm start
+  exit $?
+fi
+
+[[ "$MODE" == "--cloudflare" ]] || { echo "Uso: scripts/demo.sh [--cloudflare|--lan]" >&2; exit 1; }
 command -v cloudflared >/dev/null || { echo "ERROR: falta cloudflared (brew install cloudflared)" >&2; exit 1; }
 
 LOG="$(mktemp -t quiz-tunnel.XXXXXX)"
@@ -26,7 +51,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-cloudflared tunnel --url "http://localhost:$PORT" >"$LOG" 2>&1 &
+cloudflared tunnel --edge-ip-version 4 --protocol http2 --url "http://localhost:$PORT" >"$LOG" 2>&1 &
 CF_PID=$!
 
 URL=""

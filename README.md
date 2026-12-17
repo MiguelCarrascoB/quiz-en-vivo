@@ -15,11 +15,12 @@ Filtro de apodos: copia `.env.example` a `.env` y pon `GEMINI_API_KEY` (Gemini D
 ## Demo con túnel público
 
 ```
-scripts/demo.sh          # cloudflared + servidor; el QR apunta a la URL trycloudflare
-scripts/demo.sh --lan    # sin túnel, misma wifi
+scripts/demo.sh              # Tailscale Funnel + servidor; el QR apunta a https://<mac>.<tailnet>.ts.net (fija)
+scripts/demo.sh --cloudflare # túnel rápido de cloudflared (URL nueva en cada arranque)
+scripts/demo.sh --lan        # sin túnel, misma wifi
 ```
 
-Requiere `cloudflared` (`brew install cloudflared`). Los móviles entran por el QR; `PUBLIC_URL` es lo que codifica.
+Funnel requiere Tailscale conectado y Funnel + HTTPS activados en el tailnet; `--cloudflare` requiere `cloudflared` (`brew install cloudflared`). Con Cloudflare WARP conectado no funciona ningún túnel: desconéctalo. Los móviles entran por el QR; `PUBLIC_URL` es lo que codifica.
 
 ## Agentes
 

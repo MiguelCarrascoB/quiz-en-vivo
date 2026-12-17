@@ -113,7 +113,10 @@ export async function createServer(opts: {
             pending.delete(ws);
             // The phone may have left (or joined) while we waited.
             if (ws.readyState !== ws.OPEN || sessions.has(ws)) return;
-            if (!allowed) return send(ws, { t: 'error', message: 'Ese apodo no está permitido. Elige otro.' });
+            if (!allowed) {
+              console.log(`[apodo rechazado] sala ${room.code}: ${JSON.stringify(nickname)}`);
+              return send(ws, { t: 'error', message: 'Ese apodo no está permitido. Elige otro.' });
+            }
             const before = room.players.has(ws);
             room.join(ws, nickname, token);
             if (!before && room.players.has(ws)) sessions.set(ws, { room, role: 'player' });
@@ -127,7 +130,10 @@ export async function createServer(opts: {
         if (isHost(ws, session)) session.room.next();
         return;
       case 'kick':
-        if (isHost(ws, session) && typeof msg.nickname === 'string') session.room.kick(msg.nickname);
+        if (isHost(ws, session) && typeof msg.nickname === 'string') {
+          console.log(`[expulsado] sala ${session.room.code}: ${JSON.stringify(msg.nickname)}`);
+          session.room.kick(msg.nickname);
+        }
         return;
       case 'answer':
         if (session?.role === 'player') session.room.answer(ws, msg);
