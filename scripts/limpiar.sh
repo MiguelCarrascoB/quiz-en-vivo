@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Borra lo que crea scripts/orquestar.sh: los worktrees ../quiz-server y ../quiz-ui
+# Borra los worktrees de los ejecutores (a mano o con scripts/orquestar.sh): ../quiz-server y ../quiz-ui
 # y las ramas feat/server y feat/ui. No cierra paneles ni toca nada más.
 #   scripts/limpiar.sh          -> se niega si alguna rama tiene commits que no están en main
 #   scripts/limpiar.sh --force  -> borra igualmente (se pierden esos commits)

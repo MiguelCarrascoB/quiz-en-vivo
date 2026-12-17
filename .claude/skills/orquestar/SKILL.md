@@ -1,6 +1,6 @@
 ---
 name: orquestar
-description: Reparte los tickets entre dos agentes ejecutores en herdr (servidor con Claude Code, UI con opencode), cada uno en su worktree, y lanza un revisor al terminar. Úsala cuando docs/spec.md y los tickets docs/tickets/server-*.md y ui-*.md ya estén en main.
+description: Reparte los tickets entre dos agentes ejecutores en herdr (servidor con Claude Code, UI con opencode), cada uno en su worktree, y lanza un revisor al terminar. Úsala cuando docs/spec.md y los tickets docs/tickets/server-*.md y ui-*.md ya estén en main. Necesita el servidor clásico de herdr; en clase el reparto se hace a mano (DEMO-RUNBOOK.md).
 disable-model-invocation: true
 ---
 

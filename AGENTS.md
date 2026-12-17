@@ -6,7 +6,8 @@ App de preguntas en directo (nombre provisional, se puede renombrar). El profeso
 - `npm start`: servidor en el puerto 3000 (`PORT`). `PUBLIC_URL` fija la URL que codifica el QR. Carga `.env` si existe (nunca lo subas; plantilla en `.env.example`).
 - `npm test`: vitest. Ejecútalo SIEMPRE antes de dar una tarea por terminada.
 - `scripts/demo.sh`: Tailscale Funnel (URL fija) + servidor; `--cloudflare` túnel rápido de cloudflared; `--lan` sin túnel. Con Cloudflare WARP conectado no funciona ningún túnel.
-- `scripts/orquestar.sh` (dentro de herdr): worktrees `../quiz-server` y `../quiz-ui`, un agente por lado y un revisor. `scripts/fusionar.sh` fusiona en `main` y pasa los tests; `scripts/limpiar.sh` borra worktrees y ramas.
+- Reparto en clase, a mano (ver `DEMO-RUNBOOK.md`): `git worktree add` crea `../quiz-server` (rama `feat/server`, Claude) y `../quiz-ui` (rama `feat/ui`, opencode). `scripts/fusionar.sh` fusiona las dos ramas en `main` y pasa los tests; `scripts/limpiar.sh` borra worktrees y ramas.
+- `scripts/orquestar.sh` (skill `orquestar`): alternativa que hace ese reparto sola desde un panel del servidor clásico de herdr, con un agente revisor al final. No se usa en clase.
 - Permisos de los ejecutores: Claude usa `.claude/settings.json` (npm test y git sin preguntar; sin `git push` ni `git reset --hard`). opencode usa `permissions` de `opencode.json`: todo denegado salvo leer y editar dentro de su carpeta, `npm test`/`npx vitest` y git status/diff/log/show/add/commit; nunca push ni `reset --hard`; nada fuera de su worktree. Límite: en la shell, opencode comprueba el texto del comando, no las rutas, así que un comando permitido con una ruta de fuera solo se frena por la inferencia de directorios de opencode (no es un sandbox).
 
 ## Mapa de archivos
@@ -72,5 +73,5 @@ Single-context, sin `GLOSSARY.md` ni ADRs: el vocabulario está en este archivo 
 - Debe aguantar al menos 40 jugadores en una sala.
 - Nunca subas secretos (`.env` está en .gitignore).
 - Ejecutores: trabaja en tu propia rama (o worktree), haz commits pequeños con mensajes convencionales (`feat:`, `fix:`, `docs:`, `chore:`) y no hagas push a `main`. El orquestador sí hace commit en `main` (spec, tickets, protocolo) antes de repartir, pero tampoco hace push.
-- Skills en `.claude/skills` y `.agents/skills` (también las ve opencode): grill-me, to-spec, to-tickets, tdd, thermo-nuclear-code-quality-review, orquestar. Ayudantes: grilling (la usa grill-me) y codebase-design (la usa tdd).
+- Skills en `.claude/skills` y `.agents/skills` (también las ve opencode): grill-me, to-spec, to-tickets, tdd, thermo-nuclear-code-quality-review, orquestar (alternativa, no se usa en clase). Ayudantes: grilling (la usa grill-me) y codebase-design (la usa tdd).
 - Las skills con `disable-model-invocation` (grill-me, to-spec, to-tickets, thermo-nuclear-code-quality-review, orquestar) no salen en la lista del modelo: se llaman por nombre (`/to-spec`, `/grill-me`...).

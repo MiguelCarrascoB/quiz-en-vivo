@@ -9,7 +9,7 @@ Configuración que leen las skills `to-spec` y `to-tickets` (sustituye a `/setup
   - `<lado>` es `server` (toca `src/server` y `test`) o `ui` (toca `public`).
   - `<NN>` empieza en `01` para cada lado, en orden de dependencia (primero los que bloquean).
   - `<slug>` en minúsculas con guiones, p. ej. `server-01-puntos-por-rapidez.md`.
-- Todo se hace commit en `main` antes de repartir: `scripts/orquestar.sh` crea los worktrees desde `main` y solo ve lo que tiene commit.
+- Todo se hace commit en `main` antes de repartir: los worktrees de los ejecutores se crean desde `main` y solo ven lo que tiene commit.
 
 ## Reglas que anulan a la skill
 

@@ -37,12 +37,12 @@
   },
   {
     "id": "q4",
-    "text": "¿Qué es un subagente?",
+    "text": "¿Dónde deben ir las claves de API de un proyecto?",
     "options": [
-      "Un agente con menos permisos que el usuario",
-      "Un agente lanzado por otro para una tarea acotada con su propio contexto",
-      "Un plugin del editor",
-      "Una copia de seguridad del agente"
+      "En el README para que el equipo las encuentre",
+      "En un .env que está en .gitignore",
+      "En un comentario dentro del código",
+      "En el mensaje del commit"
     ],
     "correct": 1,
     "seconds": 20
@@ -73,12 +73,12 @@
   },
   {
     "id": "q7",
-    "text": "¿Qué hace un servidor MCP?",
+    "text": "¿Qué es la prompt injection?",
     "options": [
-      "Compila código TypeScript",
-      "Expone herramientas y datos al agente mediante un protocolo estándar",
-      "Gestiona contraseñas",
-      "Aloja páginas web estáticas"
+      "Un atajo para escribir prompts más rápido",
+      "Texto de fuera (webs, issues, librerías) que da órdenes al agente",
+      "Un tipo de test automático",
+      "Una forma de ahorrar tokens"
     ],
     "correct": 1,
     "seconds": 20
