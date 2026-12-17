@@ -164,8 +164,11 @@ info "Arranco el revisor"
 REVIEW_PANE="$(split --current --direction down --cwd "$ROOT" --no-focus)"
 [[ -n "$REVIEW_PANE" && "$REVIEW_PANE" != null ]] || fail "herdr no devolvió el panel del revisor."
 # dontAsk: lo no permitido se deniega sin preguntar. Sin edición ni commits: solo lee.
+# --allowedTools explícito: así lee git aunque Claude no confíe en la carpeta (ignoraría .claude/settings.json).
 start_agent revisor --kind claude --pane "$REVIEW_PANE" --timeout 120000 -- \
-  --permission-mode dontAsk --disallowedTools "Edit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*)"
+  --permission-mode dontAsk \
+  --allowedTools "Read,Grep,Glob,Skill,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)" \
+  --disallowedTools "Edit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*)"
 prompt_agent revisor "$REVIEW"
 wait_agent revisor
 

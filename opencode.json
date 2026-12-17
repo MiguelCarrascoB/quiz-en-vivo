@@ -148,6 +148,16 @@
     },
     {
       "action": "shell",
+      "resource": "npx tsc *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "rtk npx tsc *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "rtk vitest *",
       "effect": "allow"
     },
